@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Tema gelap dikendalikan lewat class "dark" di <html> (partials/tema-waktu), bukan preferensi sistem. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
@@ -8,4 +11,16 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+@layer base {
+    /* Tailwind v3 memakai abu-abu muda sebagai warna border bawaan. Tailwind v4 memakai currentColor,
+       yang membuat 180+ elemen ber-class "border" (tanpa warna) tiba-tiba bergaris gelap. Nilai lama
+       dipertahankan supaya tampilan tidak berubah setelah pindah dari CDN ke hasil build. */
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+        border-color: #e5e7eb;
+    }
 }

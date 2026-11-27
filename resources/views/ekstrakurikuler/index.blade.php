@@ -18,9 +18,18 @@
             @if($heroFoto)
             <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
             @endif
-            <div class="relative px-5 py-8 sm:px-8 sm:py-10 md:py-14">
+            <div class="relative px-5 py-7 sm:px-8 sm:py-10 md:py-12">
                 <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold" data-sapaan data-nama="{{ auth()->user()->sapaan }}">Halo, {{ auth()->user()->sapaan }}!</h1>
                 <p class="mt-2 {{ $heroFoto ? 'text-white/90' : 'opacity-80' }}" data-sapaan-sub>Siap untuk jadwal ekskul hari ini?</p>
+                <div class="mt-4 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/50 px-3 py-1 font-semibold text-slate-800 shadow-sm">
+                        <x-ikon nama="jam" :ukuran="13" />
+                        <span data-jam-live>--.--</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-white/50 bg-white/30 px-3 py-1 text-slate-800">
+                        Suasana langit <strong class="font-semibold capitalize" data-fase-live>siang</strong>
+                    </span>
+                </div>
             </div>
         </div>
         
@@ -30,17 +39,17 @@
                 <h1 class="text-2xl sm:text-3xl font-bold text-gray-800">Daftar Ekstrakurikuler</h1>
                 <p class="text-gray-600 text-sm">{{ auth()->user()->isStaff() ? 'Kelola ekstrakurikuler sekolah di sini.' : 'Pilih dan daftar ekstrakurikuler sekolahmu di sini.' }}</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
                 @if(auth()->user()->isAdmin())
-                <a href="{{ route('ekstrakurikuler.create') }}" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-emerald-700">
+                <a href="{{ route('ekstrakurikuler.create') }}" class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto text-center bg-emerald-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-emerald-700 transition">
                     + Tambah Ekskul
                 </a>
                 @else
-                <a href="{{ route('komunitas.create') }}" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-emerald-700">
+                <a href="{{ route('komunitas.create') }}" class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto text-center bg-emerald-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-emerald-700 transition">
                     <x-ikon nama="tunas" :ukuran="16" /> Buat Komunitas
                 </a>
                 @endif
-                <a href="{{ route('pendaftaran.index') }}" class="bg-gray-700 text-white px-4 py-2 rounded-lg font-semibold hover:bg-gray-800">
+                <a href="{{ route('pendaftaran.index') }}" class="inline-flex items-center justify-center w-full sm:w-auto text-center bg-gray-700 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-gray-800 transition">
                     {{ auth()->user()->isStaff() ? 'Lihat Pendaftaran' : 'Pendaftaran Saya' }}
                 </a>
             </div>
@@ -65,10 +74,35 @@
 
         @include('ekstrakurikuler._filter')
 
+        {{-- Pencarian cepat: menyaring kartu yang sudah tampil tanpa memuat ulang halaman. Tekan "/" untuk fokus. --}}
+        @if(count($ekskuls) > 0)
+            <div class="mb-4 flex flex-wrap items-center gap-2" data-cari-wadah>
+                <label class="relative flex-1 min-w-0 w-full sm:max-w-md">
+                    <span class="sr-only">Cari ekstrakurikuler</span>
+                    <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="search" data-cari-katalog autocomplete="off" enterkeyhint="search"
+                           placeholder="Cari ekskul, pembina, jadwal, atau kategori…"
+                           class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </label>
+                <p class="text-xs text-gray-600" data-cari-hasil aria-live="polite"></p>
+            </div>
+        @endif
+
         <!-- Grid Kartu Ekstrakurikuler -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6" id="katalog-grid">
             @forelse($ekskuls as $ekskul)
-                <div data-aos="fade-up" data-aos-delay="{{ ($loop->index % 3) * 100 }}" class="h-full">
+                @php
+                    // Teks untuk pencarian cepat: nama, pembina, jenis, kategori, dan jadwal
+                    $cariKartu = mb_strtolower(implode(' ', array_filter([
+                        $ekskul->nama_tampil,
+                        $ekskul->nama_ekstrakurikuler,
+                        $ekskul->pembina_tampil,
+                        $ekskul->jenisEkskul?->nama,
+                        $ekskul->kategoris->pluck('nama')->implode(' '),
+                        $ekskul->jadwal->map(fn ($j) => $j->hari.' '.$j->jam_mulai.' '.$j->jam_selesai)->implode(' '),
+                    ])));
+                @endphp
+                <div data-aos="fade-up" data-aos-delay="{{ ($loop->index % 3) * 100 }}" class="h-full" data-kartu data-cari="{{ $cariKartu }}">
                 <div class="card-hover h-full bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col justify-between">
                     <div>
                         <!-- Status Badge -->
@@ -174,7 +208,7 @@
                 </div>
                 </div>
             @empty
-                <div class="md:col-span-3 bg-white p-5 sm:p-8 text-center rounded-xl border border-gray-200 text-gray-500">
+                <div class="sm:col-span-2 xl:col-span-3 bg-white p-5 sm:p-8 text-center rounded-xl border border-gray-200 text-gray-500">
                     @if($jenisAktif || $kategoriAktif || $statusAktif || $ukuranAktif)
                         Tidak ada ekskul yang cocok dengan saringan ini. <a href="{{ route('ekstrakurikuler.index') }}" class="underline">Reset filter</a>
                     @else
@@ -182,8 +216,62 @@
                     @endif
                 </div>
             @endforelse
+
+            {{-- Ditampilkan skrip di bawah saat kata kunci tidak menemukan apa pun --}}
+            <div id="katalog-kosong" class="hidden sm:col-span-2 xl:col-span-3 bg-white p-5 sm:p-8 text-center rounded-xl border border-gray-200 text-gray-500">
+                Tidak ada ekskul yang cocok dengan kata kunci itu.
+                <button type="button" data-cari-reset class="underline font-semibold text-indigo-600 hover:text-indigo-700">Hapus pencarian</button>
+            </div>
         </div>
 
     </div>
+
+    @if(count($ekskuls) > 0)
+    <script>
+        (function () {
+            var wadah = document.querySelector('[data-cari-wadah]');
+            if (!wadah) { return; }
+            var input = wadah.querySelector('[data-cari-katalog]');
+            var hasil = wadah.querySelector('[data-cari-hasil]');
+            var grid = document.getElementById('katalog-grid');
+            if (!input || !grid) { return; }
+
+            var kartu = Array.prototype.slice.call(grid.querySelectorAll('[data-kartu]'));
+            var kosong = document.getElementById('katalog-kosong');
+            var jumlah = kartu.length;
+
+            function saring() {
+                var kata = input.value.trim().toLowerCase();
+                var tampil = 0;
+                kartu.forEach(function (k) {
+                    var cocok = !kata || (k.getAttribute('data-cari') || k.textContent).toLowerCase().indexOf(kata) !== -1;
+                    k.classList.toggle('hidden', !cocok);
+                    if (cocok) { tampil++; }
+                });
+                if (kosong) { kosong.classList.toggle('hidden', tampil !== 0); }
+                hasil.textContent = kata ? 'Menampilkan ' + tampil + ' dari ' + jumlah + ' ekskul' : '';
+            }
+
+            input.addEventListener('input', saring);
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { input.value = ''; saring(); }
+            });
+
+            var reset = document.querySelector('[data-cari-reset]');
+            if (reset) {
+                reset.addEventListener('click', function () { input.value = ''; saring(); input.focus(); });
+            }
+
+            // Tekan "/" untuk langsung mencari, seperti situs besar
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) { return; }
+                var t = document.activeElement;
+                if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
+                e.preventDefault();
+                input.focus();
+            });
+        })();
+    </script>
+    @endif
 </body>
 </html>

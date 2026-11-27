@@ -1,8 +1,9 @@
 {{-- Dipasang di <head> setiap halaman: tema otomatis menurut jam lokal (gelap/terang), Tailwind, AOS, sapaan, animasi --}}
-@include('partials.tema-waktu')
 {{-- Ikon tab browser (logo sekolah). Urutan: .ico untuk browser lama, SVG untuk yang mendukungnya. --}}
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+{{-- Warna bilah alamat browser HP; diperbarui mengikuti warna langit pada jam sekarang --}}
+<meta name="theme-color" content="#eef2ff" id="meta-tema">
 @auth
 <script>document.documentElement.dataset.palet = @json(auth()->user()->palet ?? 'aurora');</script>
 @php
@@ -19,10 +20,22 @@
 <script>document.documentElement.classList.add(...@json($kelasTampilan));</script>
 @endif
 @endauth
-<link rel="preconnect" href="https://cdn.tailwindcss.com">
+{{-- Tema dijalankan setelah palet & kelas tampilan user terpasang, supaya latar berjam tidak menimpa pilihan mereka --}}
+@include('partials.tema-waktu')
+@php
+    // Hasil build (npm run build / npm run dev) hanya mengirim CSS yang benar-benar dipakai dan tanpa
+    // kompilasi di browser, jauh lebih ringan daripada Tailwind CDN. Bila belum pernah dibuild, halaman
+    // tetap tampil normal lewat CDN sebagai cadangan (cukup jalankan npm run build untuk mode ringan).
+    $asetBuild = is_file(public_path('hot')) || is_file(public_path('build/manifest.json'));
+@endphp
+@if($asetBuild)
+    @vite(['resources/css/app.css'])
+@else
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
+@endif
 <link rel="preconnect" href="https://unpkg.com">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config = { darkMode: 'class' }</script>
 <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js" defer></script>
 @php
@@ -57,6 +70,9 @@
         document.querySelectorAll('[data-sapaan-sub]').forEach(function (el) {
             el.textContent = sub[waktu];
         });
+
+        // Jam & suasana langit (halaman yang memasang data-jam-live) langsung terisi, tidak menunggu 20 detik
+        if (window.syncJam) { window.syncJam(); }
     });
 </script>
 @verbatim
@@ -91,8 +107,8 @@ html.dark {
         radial-gradient(circle at 85% 25%, var(--a2), transparent 44%),
         radial-gradient(circle at 55% 85%, var(--a3), transparent 48%),
         radial-gradient(circle at 8% 85%, var(--a4), transparent 40%);
-    will-change: transform, filter;
-    animation: auroraMove 24s ease-in-out infinite alternate, auroraHue 30s ease-in-out infinite alternate;
+    will-change: transform;
+    animation: auroraMove 24s ease-in-out infinite alternate;
 }
 /* Bintang kecil berkedip (mode gelap saja) */
 html.dark .app-bg::after {
@@ -380,13 +396,19 @@ html.dark .sparkle { color: #e0e7ff; }
 
     /* ============ KILAU PADA SEMUA TOMBOL (cahaya lewat) ============ */
     .shine { position: relative; overflow: hidden; isolation: isolate; }
+    /* Kilau hanya berjalan di perangkat berpenunjuk presisi (desktop) dan saat disorot.
+       Sebelumnya semua tombol berwarna terus-menerus menggambar animasi di HP (boros baterai & GPU). */
     .shine::after {
         content: ''; position: absolute; top: -30%; bottom: -30%; left: -60%; width: 35%; z-index: 1; pointer-events: none;
         background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
-        transform: skewX(-20deg);
-        animation: shineSweep 5s ease-in-out infinite; animation-delay: var(--shine-delay, 0s);
+        transform: skewX(-20deg); opacity: 0;
     }
-    .shine:hover::after { animation-duration: 1.4s; }
+    @media (hover: hover) and (pointer: fine) {
+        .shine::after {
+            opacity: 1; animation: shineSweep 6s ease-in-out infinite; animation-delay: var(--shine-delay, 0s);
+        }
+        .shine:hover::after, .shine:focus-visible::after { animation-duration: 1.1s; }
+    }
     @keyframes shineSweep { 0% { left: -60%; } 40%, 100% { left: 140%; } }
 
     /* ============ PALET WARNA PILIHAN USER (Pengaturan) ============ */
@@ -713,7 +735,32 @@ html.dark .sparkle { color: #e0e7ff; }
 
     /* Lightbox galeri: tinggi layar dinamis supaya tidak tertutup bar alamat browser HP */
     #lb-gambar { max-height: 70dvh; }
+
+    /* ============ POLESAN AKHIR: latar penuh di semua perangkat, takik, tipografi judul ============ */
+    /* Tinggi layar HP berubah saat bilah alamat muncul/hilang; svh/dvh menjaga latar tetap penuh tanpa "lompat". */
+    .app-bg { min-height: 100vh; min-height: 100svh; }
+    @supports (height: 100dvh) { .app-bg { min-height: 100dvh; } }
+
+    /* Cegah iOS memperbesar teks sendiri saat HP diputar; ukuran huruf tetap sesuai desain. */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+    /* Judul panjang tidak menyisakan satu kata menggantung di baris terakhir. */
+    @supports (text-wrap: balance) { h1, h2 { text-wrap: balance; } }
+
+    /* Teks yang diblok terasa menyatu dengan warna aksen. */
+    ::selection { background: rgb(var(--p1-rgb) / .28); }
+    html.dark ::selection { background: rgb(var(--p1-rgb) / .45); color: #fff; }
+
+    /* HP berponi atau lanskap: isi tidak menempel ke tepi lengkung layar. */
+    @media (max-width: 639px) {
+        body.app-bg {
+            padding-left: max(.75rem, env(safe-area-inset-left));
+            padding-right: max(.75rem, env(safe-area-inset-right));
+            padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+        }
+    }
 </style>
 @endverbatim
 @include('partials.tema-waktu-style')
 @include('partials.ikon-style')
+@include('partials.pemuat')
