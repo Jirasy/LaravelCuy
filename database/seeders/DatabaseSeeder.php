@@ -3,9 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Database\Seeders\EkstrakurikulerSeeder;
-use Database\Seeders\PendaftaranEkskulSeeder;
-use Database\Seeders\UserSeeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -20,7 +17,10 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        // $this->call(MajorSeeder::class);
+        $this->call([
+            MajorSeeder::class,
+            KelasSeeder::class,
+        ]);
         // $this->call(TreeSeeder::class);
         // $this->call(HealthSeeder::class);
         // // $this->call(EmployeSeeder::class);
@@ -32,6 +32,6 @@ class DatabaseSeeder extends Seeder
         //     PendaftaranEkskulSeeder::class,
         // ]);// $this->call(JIHYSeeder::class);
         $this->call(StudentSeeder::class);
-      
+
     }
 }

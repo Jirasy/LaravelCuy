@@ -1,0 +1,806 @@
+diff --git a/resources/css/app.css b/resources/css/app.css
+index 3e6abea..36617f7 100644
+--- a/resources/css/app.css
++++ b/resources/css/app.css
+@@ -1,5 +1,8 @@
+ @import 'tailwindcss';
+ 
++/* Tema gelap dikendalikan lewat class "dark" di <html> (partials/tema-waktu), bukan preferensi sistem. */
++@custom-variant dark (&:where(.dark, .dark *));
++
+ @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+ @source '../../storage/framework/views/*.php';
+ @source '../**/*.blade.php';
+@@ -9,3 +12,15 @@ @theme {
+     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+         'Segoe UI Symbol', 'Noto Color Emoji';
+ }
++
++@layer base {
++    /* Tailwind v3 memakai abu-abu muda sebagai warna border bawaan. Tailwind v4 memakai currentColor,
++       yang membuat 180+ elemen ber-class "border" (tanpa warna) tiba-tiba bergaris gelap. Nilai lama
++       dipertahankan supaya tampilan tidak berubah setelah pindah dari CDN ke hasil build. */
++    *,
++    ::before,
++    ::after,
++    ::backdrop {
++        border-color: #e5e7eb;
++    }
++}
+diff --git a/resources/views/ekstrakurikuler/index.blade.php b/resources/views/ekstrakurikuler/index.blade.php
+index 199fb7e..8c17ff8 100644
+--- a/resources/views/ekstrakurikuler/index.blade.php
++++ b/resources/views/ekstrakurikuler/index.blade.php
+@@ -18,9 +18,18 @@
+             @if($heroFoto)
+             <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
+             @endif
+-            <div class="relative px-5 py-8 sm:px-8 sm:py-10 md:py-14">
++            <div class="relative px-5 py-7 sm:px-8 sm:py-10 md:py-12">
+                 <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold" data-sapaan data-nama="{{ auth()->user()->sapaan }}">Halo, {{ auth()->user()->sapaan }}!</h1>
+                 <p class="mt-2 {{ $heroFoto ? 'text-white/90' : 'opacity-80' }}" data-sapaan-sub>Siap untuk jadwal ekskul hari ini?</p>
++                <div class="mt-4 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
++                    <span class="inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/50 px-3 py-1 font-semibold text-slate-800 shadow-sm">
++                        <x-ikon nama="jam" :ukuran="13" />
++                        <span data-jam-live>--.--</span>
++                    </span>
++                    <span class="inline-flex items-center gap-1.5 rounded-full border border-white/50 bg-white/30 px-3 py-1 text-slate-800">
++                        Suasana langit <strong class="font-semibold capitalize" data-fase-live>siang</strong>
++                    </span>
++                </div>
+             </div>
+         </div>
+         
+@@ -30,17 +39,17 @@
+                 <h1 class="text-2xl sm:text-3xl font-bold text-gray-800">Daftar Ekstrakurikuler</h1>
+                 <p class="text-gray-600 text-sm">{{ auth()->user()->isStaff() ? 'Kelola ekstrakurikuler sekolah di sini.' : 'Pilih dan daftar ekstrakurikuler sekolahmu di sini.' }}</p>
+             </div>
+-            <div class="flex flex-wrap gap-2">
++            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                 @if(auth()->user()->isAdmin())
+-                <a href="{{ route('ekstrakurikuler.create') }}" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-emerald-700">
++                <a href="{{ route('ekstrakurikuler.create') }}" class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto text-center bg-emerald-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-emerald-700 transition">
+                     + Tambah Ekskul
+                 </a>
+                 @else
+-                <a href="{{ route('komunitas.create') }}" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-emerald-700">
++                <a href="{{ route('komunitas.create') }}" class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto text-center bg-emerald-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-emerald-700 transition">
+                     <x-ikon nama="tunas" :ukuran="16" /> Buat Komunitas
+                 </a>
+                 @endif
+-                <a href="{{ route('pendaftaran.index') }}" class="bg-gray-700 text-white px-4 py-2 rounded-lg font-semibold hover:bg-gray-800">
++                <a href="{{ route('pendaftaran.index') }}" class="inline-flex items-center justify-center w-full sm:w-auto text-center bg-gray-700 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-gray-800 transition">
+                     {{ auth()->user()->isStaff() ? 'Lihat Pendaftaran' : 'Pendaftaran Saya' }}
+                 </a>
+             </div>
+@@ -65,10 +74,35 @@
+ 
+         @include('ekstrakurikuler._filter')
+ 
++        {{-- Pencarian cepat: menyaring kartu yang sudah tampil tanpa memuat ulang halaman. Tekan "/" untuk fokus. --}}
++        @if(count($ekskuls) > 0)
++            <div class="mb-4 flex flex-wrap items-center gap-2" data-cari-wadah>
++                <label class="relative flex-1 min-w-0 w-full sm:max-w-md">
++                    <span class="sr-only">Cari ekstrakurikuler</span>
++                    <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
++                    <input type="search" data-cari-katalog autocomplete="off" enterkeyhint="search"
++                           placeholder="Cari ekskul, pembina, jadwal, atau kategori…"
++                           class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400">
++                </label>
++                <p class="text-xs text-gray-600" data-cari-hasil aria-live="polite"></p>
++            </div>
++        @endif
++
+         <!-- Grid Kartu Ekstrakurikuler -->
+-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
++        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6" id="katalog-grid">
+             @forelse($ekskuls as $ekskul)
+-                <div data-aos="fade-up" data-aos-delay="{{ ($loop->index % 3) * 100 }}" class="h-full">
++                @php
++                    // Teks untuk pencarian cepat: nama, pembina, jenis, kategori, dan jadwal
++                    $cariKartu = mb_strtolower(implode(' ', array_filter([
++                        $ekskul->nama_tampil,
++                        $ekskul->nama_ekstrakurikuler,
++                        $ekskul->pembina_tampil,
++                        $ekskul->jenisEkskul?->nama,
++                        $ekskul->kategoris->pluck('nama')->implode(' '),
++                        $ekskul->jadwal->map(fn ($j) => $j->hari.' '.$j->jam_mulai.' '.$j->jam_selesai)->implode(' '),
++                    ])));
++                @endphp
++                <div data-aos="fade-up" data-aos-delay="{{ ($loop->index % 3) * 100 }}" class="h-full" data-kartu data-cari="{{ $cariKartu }}">
+                 <div class="card-hover h-full bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col justify-between">
+                     <div>
+                         <!-- Status Badge -->
+@@ -174,7 +208,7 @@
+                 </div>
+                 </div>
+             @empty
+-                <div class="md:col-span-3 bg-white p-5 sm:p-8 text-center rounded-xl border border-gray-200 text-gray-500">
++                <div class="sm:col-span-2 xl:col-span-3 bg-white p-5 sm:p-8 text-center rounded-xl border border-gray-200 text-gray-500">
+                     @if($jenisAktif || $kategoriAktif || $statusAktif || $ukuranAktif)
+                         Tidak ada ekskul yang cocok dengan saringan ini. <a href="{{ route('ekstrakurikuler.index') }}" class="underline">Reset filter</a>
+                     @else
+@@ -182,8 +216,62 @@
+                     @endif
+                 </div>
+             @endforelse
++
++            {{-- Ditampilkan skrip di bawah saat kata kunci tidak menemukan apa pun --}}
++            <div id="katalog-kosong" class="hidden sm:col-span-2 xl:col-span-3 bg-white p-5 sm:p-8 text-center rounded-xl border border-gray-200 text-gray-500">
++                Tidak ada ekskul yang cocok dengan kata kunci itu.
++                <button type="button" data-cari-reset class="underline font-semibold text-indigo-600 hover:text-indigo-700">Hapus pencarian</button>
++            </div>
+         </div>
+ 
+     </div>
++
++    @if(count($ekskuls) > 0)
++    <script>
++        (function () {
++            var wadah = document.querySelector('[data-cari-wadah]');
++            if (!wadah) { return; }
++            var input = wadah.querySelector('[data-cari-katalog]');
++            var hasil = wadah.querySelector('[data-cari-hasil]');
++            var grid = document.getElementById('katalog-grid');
++            if (!input || !grid) { return; }
++
++            var kartu = Array.prototype.slice.call(grid.querySelectorAll('[data-kartu]'));
++            var kosong = document.getElementById('katalog-kosong');
++            var jumlah = kartu.length;
++
++            function saring() {
++                var kata = input.value.trim().toLowerCase();
++                var tampil = 0;
++                kartu.forEach(function (k) {
++                    var cocok = !kata || (k.getAttribute('data-cari') || k.textContent).toLowerCase().indexOf(kata) !== -1;
++                    k.classList.toggle('hidden', !cocok);
++                    if (cocok) { tampil++; }
++                });
++                if (kosong) { kosong.classList.toggle('hidden', tampil !== 0); }
++                hasil.textContent = kata ? 'Menampilkan ' + tampil + ' dari ' + jumlah + ' ekskul' : '';
++            }
++
++            input.addEventListener('input', saring);
++            input.addEventListener('keydown', function (e) {
++                if (e.key === 'Escape') { input.value = ''; saring(); }
++            });
++
++            var reset = document.querySelector('[data-cari-reset]');
++            if (reset) {
++                reset.addEventListener('click', function () { input.value = ''; saring(); input.focus(); });
++            }
++
++            // Tekan "/" untuk langsung mencari, seperti situs besar
++            document.addEventListener('keydown', function (e) {
++                if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) { return; }
++                var t = document.activeElement;
++                if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
++                e.preventDefault();
++                input.focus();
++            });
++        })();
++    </script>
++    @endif
+ </body>
+ </html>
+\ No newline at end of file
+diff --git a/resources/views/partials/head.blade.php b/resources/views/partials/head.blade.php
+index ff65ad1..965f9a9 100644
+--- a/resources/views/partials/head.blade.php
++++ b/resources/views/partials/head.blade.php
+@@ -1,8 +1,9 @@
+ {{-- Dipasang di <head> setiap halaman: tema otomatis menurut jam lokal (gelap/terang), Tailwind, AOS, sapaan, animasi --}}
+-@include('partials.tema-waktu')
+ {{-- Ikon tab browser (logo sekolah). Urutan: .ico untuk browser lama, SVG untuk yang mendukungnya. --}}
+ <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+ <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
++{{-- Warna bilah alamat browser HP; diperbarui mengikuti warna langit pada jam sekarang --}}
++<meta name="theme-color" content="#eef2ff" id="meta-tema">
+ @auth
+ <script>document.documentElement.dataset.palet = @json(auth()->user()->palet ?? 'aurora');</script>
+ @php
+@@ -19,10 +20,22 @@
+ <script>document.documentElement.classList.add(...@json($kelasTampilan));</script>
+ @endif
+ @endauth
+-<link rel="preconnect" href="https://cdn.tailwindcss.com">
++{{-- Tema dijalankan setelah palet & kelas tampilan user terpasang, supaya latar berjam tidak menimpa pilihan mereka --}}
++@include('partials.tema-waktu')
++@php
++    // Hasil build (npm run build / npm run dev) hanya mengirim CSS yang benar-benar dipakai dan tanpa
++    // kompilasi di browser, jauh lebih ringan daripada Tailwind CDN. Bila belum pernah dibuild, halaman
++    // tetap tampil normal lewat CDN sebagai cadangan (cukup jalankan npm run build untuk mode ringan).
++    $asetBuild = is_file(public_path('hot')) || is_file(public_path('build/manifest.json'));
++@endphp
++@if($asetBuild)
++    @vite(['resources/css/app.css'])
++@else
++    <link rel="preconnect" href="https://cdn.tailwindcss.com">
++    <script src="https://cdn.tailwindcss.com"></script>
++    <script>tailwind.config = { darkMode: 'class' }</script>
++@endif
+ <link rel="preconnect" href="https://unpkg.com">
+-<script src="https://cdn.tailwindcss.com"></script>
+-<script>tailwind.config = { darkMode: 'class' }</script>
+ <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
+ <script src="https://unpkg.com/aos@2.3.1/dist/aos.js" defer></script>
+ @php
+@@ -57,6 +70,9 @@
+         document.querySelectorAll('[data-sapaan-sub]').forEach(function (el) {
+             el.textContent = sub[waktu];
+         });
++
++        // Jam & suasana langit (halaman yang memasang data-jam-live) langsung terisi, tidak menunggu 20 detik
++        if (window.syncJam) { window.syncJam(); }
+     });
+ </script>
+ @verbatim
+@@ -91,8 +107,8 @@
+         radial-gradient(circle at 85% 25%, var(--a2), transparent 44%),
+         radial-gradient(circle at 55% 85%, var(--a3), transparent 48%),
+         radial-gradient(circle at 8% 85%, var(--a4), transparent 40%);
+-    will-change: transform, filter;
+-    animation: auroraMove 24s ease-in-out infinite alternate, auroraHue 30s ease-in-out infinite alternate;
++    will-change: transform;
++    animation: auroraMove 24s ease-in-out infinite alternate;
+ }
+ /* Bintang kecil berkedip (mode gelap saja) */
+ html.dark .app-bg::after {
+@@ -380,13 +396,19 @@
+ 
+     /* ============ KILAU PADA SEMUA TOMBOL (cahaya lewat) ============ */
+     .shine { position: relative; overflow: hidden; isolation: isolate; }
++    /* Kilau hanya berjalan di perangkat berpenunjuk presisi (desktop) dan saat disorot.
++       Sebelumnya semua tombol berwarna terus-menerus menggambar animasi di HP (boros baterai & GPU). */
+     .shine::after {
+         content: ''; position: absolute; top: -30%; bottom: -30%; left: -60%; width: 35%; z-index: 1; pointer-events: none;
+         background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+-        transform: skewX(-20deg);
+-        animation: shineSweep 5s ease-in-out infinite; animation-delay: var(--shine-delay, 0s);
++        transform: skewX(-20deg); opacity: 0;
++    }
++    @media (hover: hover) and (pointer: fine) {
++        .shine::after {
++            opacity: 1; animation: shineSweep 6s ease-in-out infinite; animation-delay: var(--shine-delay, 0s);
++        }
++        .shine:hover::after, .shine:focus-visible::after { animation-duration: 1.1s; }
+     }
+-    .shine:hover::after { animation-duration: 1.4s; }
+     @keyframes shineSweep { 0% { left: -60%; } 40%, 100% { left: 140%; } }
+ 
+     /* ============ PALET WARNA PILIHAN USER (Pengaturan) ============ */
+@@ -713,7 +735,32 @@
+ 
+     /* Lightbox galeri: tinggi layar dinamis supaya tidak tertutup bar alamat browser HP */
+     #lb-gambar { max-height: 70dvh; }
++
++    /* ============ POLESAN AKHIR: latar penuh di semua perangkat, takik, tipografi judul ============ */
++    /* Tinggi layar HP berubah saat bilah alamat muncul/hilang; svh/dvh menjaga latar tetap penuh tanpa "lompat". */
++    .app-bg { min-height: 100vh; min-height: 100svh; }
++    @supports (height: 100dvh) { .app-bg { min-height: 100dvh; } }
++
++    /* Cegah iOS memperbesar teks sendiri saat HP diputar; ukuran huruf tetap sesuai desain. */
++    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
++
++    /* Judul panjang tidak menyisakan satu kata menggantung di baris terakhir. */
++    @supports (text-wrap: balance) { h1, h2 { text-wrap: balance; } }
++
++    /* Teks yang diblok terasa menyatu dengan warna aksen. */
++    ::selection { background: rgb(var(--p1-rgb) / .28); }
++    html.dark ::selection { background: rgb(var(--p1-rgb) / .45); color: #fff; }
++
++    /* HP berponi atau lanskap: isi tidak menempel ke tepi lengkung layar. */
++    @media (max-width: 639px) {
++        body.app-bg {
++            padding-left: max(.75rem, env(safe-area-inset-left));
++            padding-right: max(.75rem, env(safe-area-inset-right));
++            padding-bottom: max(.75rem, env(safe-area-inset-bottom));
++        }
++    }
+ </style>
+ @endverbatim
+ @include('partials.tema-waktu-style')
+ @include('partials.ikon-style')
++@include('partials.pemuat')
+diff --git a/resources/views/partials/pemuat.blade.php b/resources/views/partials/pemuat.blade.php
+new file mode 100644
+index 0000000..a806dda
+--- /dev/null
++++ b/resources/views/partials/pemuat.blade.php
+@@ -0,0 +1,219 @@
++{{--
++    Pemuat halaman khas aplikasi + tombol "kembali ke atas".
++
++    Elemennya disisipkan oleh skrip kecil ini (bukan markup di tiap halaman) supaya SEMUA halaman ikut,
++    termasuk halaman yang ditulis langsung tanpa layout. Pemuat baru tampil bila halaman memang lambat
++    (lebih dari 300 ms); halaman yang selesai lebih cepat tidak pernah menampilkannya. Ringan:
++      - hanya transform & opacity yang dianimasikan (tidak memicu layout ulang),
++      - warnanya memakai langit berjam (--bg-base) dan aksen palet (--p1..--p3),
++      - elemen disembunyikan setelah halaman siap, bukan animation loop abadi,
++      - pengguna "kurangi gerakan" mendapat versi diam.
++--}}
++@verbatim
++<style>
++    /* ============ PEMUAT HALAMAN ============ */
++    .pemuat {
++        position: fixed; inset: 0; z-index: 9999;
++        display: grid; place-content: center; justify-items: center; gap: 1.05rem;
++        padding: 1.5rem;
++        background:
++            radial-gradient(circle at 50% 38%, rgb(var(--p1-rgb) / .20), transparent 62%),
++            var(--bg-base, #eef2ff);
++        background-color: #eef2ff;
++        /* Tersembunyi sampai skrip menandainya .tampil (hanya saat halaman butuh waktu) */
++        opacity: 0; visibility: hidden; pointer-events: none;
++        transition: opacity .3s ease, visibility .3s ease;
++    }
++    .pemuat.tampil { opacity: 1; visibility: visible; }
++
++    .pemuat-ini { position: relative; width: 78px; height: 78px; display: grid; place-items: center; }
++    .pemuat-cincin {
++        position: absolute; inset: 0; border-radius: 50%;
++        background: conic-gradient(from 0deg, transparent 0 16%, rgb(var(--p1-rgb) / .95) 42%, rgb(var(--p3-rgb) / .9) 68%, transparent 90%);
++        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
++        mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
++        animation: pemuatPutar 1.1s linear infinite;
++    }
++    .pemuat-serpihan {
++        width: 34px; height: 34px;
++        clip-path: polygon(0 24%, 24% 0, 100% 0, 100% 76%, 76% 100%, 0 100%);
++        background: linear-gradient(150deg, rgb(var(--p1-rgb)), rgb(var(--p2-rgb)) 55%, rgb(var(--p3-rgb)));
++        box-shadow: 0 10px 24px -8px rgb(var(--p1-rgb) / .85);
++        animation: pemuatDenyut 1.5s ease-in-out infinite;
++    }
++    .pemuat-label {
++        margin: 0; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: #475569;
++        display: inline-flex; gap: .18rem;
++    }
++    .pemuat-label::after { content: '…'; animation: pemuatKedip 1.2s ease-in-out infinite; }
++    html.dark .pemuat-label { color: #cbd5e1; }
++
++    .pemuat-garis {
++        width: 148px; height: 4px; border-radius: 9999px; overflow: hidden;
++        background: rgb(var(--p1-rgb) / .18);
++    }
++    .pemuat-garis i {
++        display: block; width: 42%; height: 100%; border-radius: inherit;
++        background: linear-gradient(90deg, rgb(var(--p1-rgb)), rgb(var(--p2-rgb)));
++        animation: pemuatJalan 1.15s ease-in-out infinite;
++    }
++
++    @keyframes pemuatPutar { to { transform: rotate(1turn); } }
++    @keyframes pemuatDenyut {
++        0%, 100% { transform: scale(.82) rotate(-6deg); }
++        50%      { transform: scale(1) rotate(6deg); }
++    }
++    @keyframes pemuatJalan {
++        0%   { transform: translateX(-115%); }
++        100% { transform: translateX(265%); }
++    }
++    @keyframes pemuatKedip { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
++
++    /* ============ TOMBOL KEMBALI KE ATAS ============ */
++    .ke-atas {
++        position: fixed; z-index: 30; cursor: pointer; padding: 0;
++        right: max(1rem, env(safe-area-inset-right));
++        bottom: max(1rem, env(safe-area-inset-bottom));
++        width: 2.75rem; height: 2.75rem; border-radius: 9999px;
++        display: inline-flex; align-items: center; justify-content: center;
++        color: #fff; border: 1px solid rgba(255, 255, 255, .55);
++        background: linear-gradient(140deg, rgb(var(--p1-rgb) / .95), rgb(var(--p2-rgb) / .9));
++        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 14px 28px -12px rgb(var(--p1-rgb) / .9);
++        opacity: 0; visibility: hidden; transform: translateY(10px);
++        transition: opacity .25s ease, transform .25s ease, visibility .25s ease;
++    }
++    .ke-atas.tampil { opacity: 1; visibility: visible; transform: none; }
++    .ke-atas:hover { transform: translateY(-2px); }
++    .ke-atas:active { transform: translateY(0) scale(.95); }
++    .ke-atas:focus-visible { outline: 2px solid rgb(var(--p2-rgb)); outline-offset: 3px; }
++
++    @media (prefers-reduced-motion: reduce) {
++        .pemuat-cincin, .pemuat-serpihan, .pemuat-garis i, .pemuat-label::after { animation: none; }
++        .pemuat-garis i { width: 100%; transform: none; }
++        .ke-atas { transition: none; }
++    }
++    @media print { .pemuat, .ke-atas { display: none !important; } }
++</style>
++<script>
++    (function () {
++        var root = document.documentElement;
++
++        // ---------- Pemuat halaman ----------
++        var pemuat = document.createElement('div');
++        pemuat.className = 'pemuat';
++        pemuat.id = 'pemuat-halaman';
++        pemuat.setAttribute('role', 'status');
++        pemuat.setAttribute('aria-live', 'polite');
++        pemuat.setAttribute('aria-label', 'Memuat halaman');
++        pemuat.innerHTML =
++            '<div class="pemuat-ini" aria-hidden="true"><span class="pemuat-cincin"></span><span class="pemuat-serpihan"></span></div>' +
++            '<p class="pemuat-label">Menyiapkan halaman</p>' +
++            '<span class="pemuat-garis" aria-hidden="true"><i></i></span>';
++
++        // ---------- Tombol kembali ke atas ----------
++        var keAtas = document.createElement('button');
++        keAtas.type = 'button';
++        keAtas.className = 'ke-atas';
++        keAtas.setAttribute('aria-label', 'Kembali ke atas');
++        keAtas.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
++        keAtas.addEventListener('click', function () {
++            var halus = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
++            window.scrollTo({ top: 0, behavior: halus ? 'smooth' : 'auto' });
++        });
++
++        function pasangAntarmuka() {
++            if (!document.body || document.getElementById('pemuat-halaman')) { return; }
++            document.body.insertBefore(pemuat, document.body.firstChild);
++            document.body.appendChild(keAtas);
++            periksaGulir();
++        }
++
++        if (document.body) {
++            pasangAntarmuka();
++        } else if (window.MutationObserver) {
++            var pantau = new MutationObserver(function () {
++                if (document.body) { pantau.disconnect(); pasangAntarmuka(); }
++            });
++            pantau.observe(root, { childList: true });
++        } else {
++            document.addEventListener('DOMContentLoaded', pasangAntarmuka);
++        }
++
++        // ---------- Tampilkan pemuat hanya bila halaman butuh waktu ----------
++        // Tidak ada durasi tampil minimum: halaman yang selesai sebelum 300 ms tidak pernah menampilkan
++        // pemuat sama sekali, jadi halaman cepat tetap terasa cepat.
++        var AMBANG = 300; // ms
++        var timerTampil = null;
++
++        function tampilkanPemuat() {
++            if (!pemuat.parentNode) { return; }
++            clearTimeout(timerTampil);
++            pemuat.classList.add('tampil');
++        }
++
++        function halamanSiap() {
++            clearTimeout(timerTampil);
++            pemuat.classList.remove('tampil');
++        }
++
++        if (document.readyState === 'complete') {
++            halamanSiap();
++        } else {
++            timerTampil = setTimeout(tampilkanPemuat, AMBANG);
++            window.addEventListener('load', halamanSiap);
++            setTimeout(halamanSiap, 8000); // jaring pengaman bila ada aset yang gagal dimuat
++        }
++
++        window.addEventListener('pageshow', function (e) {
++            if (e.persisted) { halamanSiap(); }
++        });
++
++        // ---------- Tampilkan saat pindah halaman, juga hanya bila navigasi terasa lambat ----------
++        function tautanLayak(a) {
++            if (!a || a.target === '_blank' || a.hasAttribute('download')) { return false; }
++            var href = a.getAttribute('href');
++            if (!href || href.charAt(0) === '#') { return false; }
++            if (/^(javascript|mailto|tel):/i.test(href)) { return false; }
++            var url;
++            try { url = new URL(a.href, location.href); } catch (e) { return false; }
++            if (url.origin !== location.origin) { return false; }
++            // Tautan ke bagian tertentu di halaman yang sama tidak memuat ulang halaman
++            if (url.pathname === location.pathname && url.search === location.search && url.hash) { return false; }
++            return true;
++        }
++        document.addEventListener('click', function (e) {
++            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
++            var a = e.target && e.target.closest ? e.target.closest('a') : null;
++            if (!tautanLayak(a)) { return; }
++            // Diperiksa lagi setelah semua penangan lain selesai, supaya klik yang dibatalkan (mis. konfirmasi)
++            // atau tautan yang ditangani skrip tidak memunculkan pemuat.
++            setTimeout(function () {
++                if (e.defaultPrevented) { return; }
++                tampilkanPemuat();
++                // Navigasi bisa dibatalkan (mis. konfirmasi ditolak atau koneksi putus): jangan menutup layar
++                setTimeout(halamanSiap, 12000);
++            }, AMBANG);
++        });
++        document.addEventListener('submit', function (e) {
++            var form = e.target;
++            if (form && form.target && form.target !== '_self') { return; }
++            setTimeout(function () {
++                if (e.defaultPrevented) { return; }
++                tampilkanPemuat();
++                setTimeout(halamanSiap, 12000);
++            }, AMBANG);
++        });
++
++        // ---------- Tombol kembali ke atas: muncul setelah halaman digulir ----------
++        var tombolTampil = false;
++        function periksaGulir() {
++            var perlu = window.scrollY > 480;
++            if (perlu !== tombolTampil) {
++                tombolTampil = perlu;
++                keAtas.classList.toggle('tampil', perlu);
++            }
++        }
++        window.addEventListener('scroll', periksaGulir, { passive: true });
++    })();
++</script>
++@endverbatim
+diff --git a/resources/views/partials/tema-waktu.blade.php b/resources/views/partials/tema-waktu.blade.php
+index dbeb6e8..6390d0e 100644
+--- a/resources/views/partials/tema-waktu.blade.php
++++ b/resources/views/partials/tema-waktu.blade.php
+@@ -2,15 +2,20 @@
+     Mesin tema berbasis jam lokal PERANGKAT (bukan jam server). Dipasang di <head> lewat partials.head,
+     jadi dijalankan sebelum halaman tampil dan tidak ada kedip warna.
+ 
+-    Hasilnya dua penanda di <html>:
++    Hasilnya di <html>:
+       - class "dark"        -> mode gelap (malam)
+       - data-waktu          -> tampilan yang dipakai: pagi | siang | sore | malam
+-    CSS tinggal membaca penanda itu: partials/auth-style (login/daftar), partials/tema-waktu-style (latar app, navbar, saklar).
++      - data-fase           -> suasana langit: tengah-malam | subuh | pagi | siang | sore | senja | malam
++      - variabel --bg-base & --a1..--a4 -> gradasi latar yang bergeser halus tiap jam
+ 
+     Aturan:
+       - Otomatis: 04.00-10.59 pagi, 11.00-14.59 siang, 15.00-17.59 sore, 18.00-03.59 malam (sama dengan sapaan dashboard).
++      - Latar bergeser mengikuti jam (lihat LANGIT): 00-03 hitam-biru-ungu, 04-05 fajar, 06-10 biru pagi,
++        11-14 biru terang, 15-17 jingga sore, 18-19 lembayung, 20-23 indigo malam. Nilainya diinterpolasi
++        per menit supaya perpindahannya tidak terasa melompat.
+       - Saklar matahari/bulan = ganti SEMENTARA: berlaku sampai pergantian terang/gelap berikutnya (jam 18.00 / 04.00),
+         lalu kembali otomatis. Ubah SEMENTARA ke false kalau pilihan manual ingin permanen.
++      - Palet pilihan user (sunset/ocean/sakura/forest) dan wallpaper sendiri tidak ditimpa; latar berjam hanya untuk palet "aurora".
+ --}}
+ <script>
+     (function () {
+@@ -38,6 +43,193 @@ function pergantianBerikut(sekarang) {
+             return t.getTime();
+         }
+ 
++        // ===================== LANGIT BERJAM =====================
++        // Tiga warna langit untuk tiap pukul (atas, tengah, bawah layar). Perpindahan antar-jam dihaluskan
++        // dengan interpolasi per menit, jadi latar bergeser pelan seperti langit sungguhan.
++        var LANGIT = [
++            ['#040510', '#0a1330', '#1c1040'], // 00.00 tengah malam: hitam-biru-ungu
++            ['#040611', '#0a1533', '#1d1145'], // 01.00
++            ['#03040e', '#081027', '#150c36'], // 02.00
++            ['#05071a', '#0e1a3f', '#221543'], // 03.00 dini hari
++            ['#7f8fc9', '#c3c0e2', '#ffdcc0'], // 04.00 fajar: ungu lembut, ufuk keemasan
++            ['#a8bce8', '#e6d3dc', '#ffd9b0'], // 05.00 subuh
++            ['#79b6ee', '#c7e6ff', '#ffe9cc'], // 06.00 matahari terbit: biru + hangat
++            ['#a9d3ff', '#dcefff', '#fff4e3'], // 07.00 pagi
++            ['#b4d8ff', '#dcefff', '#f2fbff'], // 08.00
++            ['#b2d7ff', '#d8efff', '#eefaff'], // 09.00
++            ['#b8ddff', '#def2ff', '#f2fcff'], // 10.00
++            ['#bfe3ff', '#e1f4ff', '#f7fdff'], // 11.00 siang
++            ['#c6e7ff', '#e7f7ff', '#ffffff'], // 12.00
++            ['#c8e6ff', '#e9f6ff', '#fffdf6'], // 13.00
++            ['#d2e3ff', '#edf3ff', '#fff6e8'], // 14.00
++            ['#ffe2c2', '#ffe3d4', '#ffe0ee'], // 15.00 sore
++            ['#ffcfa6', '#ffc6ba', '#f8c0e2'], // 16.00
++            ['#ef9f79', '#e287a5', '#c286d3'], // 17.00 senja keemasan
++            ['#3a2150', '#5a2a55', '#8a4258'], // 18.00 matahari terbenam (mode gelap mulai)
++            ['#2a1a45', '#421f4f', '#6a3352'], // 19.00 lembayung
++            ['#1a1138', '#2c1748', '#432752'], // 20.00 malam
++            ['#120f2e', '#211845', '#352151'], // 21.00
++            ['#0b0a24', '#171337', '#261848'], // 22.00
++            ['#060716', '#0d1231', '#1a1040']  // 23.00
++        ];
++
++        // Langit netral saat saklar manual dipakai di luar waktunya (mis. mode gelap saat siang)
++        var LANGIT_GELAP_MANUAL = ['#070a1c', '#120f30', '#1d1545'];
++        var LANGIT_TERANG_MANUAL = ['#e9eeff', '#f2efff', '#e8f5ff'];
++
++        // Suasana langit untuk label (jam & sapaan), lebih rinci dari data-waktu
++        var FASE = [
++            { batas: 4, kode: 'tengah-malam', nama: 'tengah malam' },
++            { batas: 6, kode: 'subuh', nama: 'subuh' },
++            { batas: 11, kode: 'pagi', nama: 'pagi' },
++            { batas: 15, kode: 'siang', nama: 'siang' },
++            { batas: 18, kode: 'sore', nama: 'sore' },
++            { batas: 20, kode: 'senja', nama: 'senja' },
++            { batas: 24, kode: 'malam', nama: 'malam' }
++        ];
++
++        function faseDariJam(jam) {
++            for (var i = 0; i < FASE.length; i++) {
++                if (jam < FASE[i].batas) { return FASE[i]; }
++            }
++            return FASE[FASE.length - 1];
++        }
++
++        function hexKeRgb(hex) {
++            var n = parseInt(hex.slice(1), 16);
++            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
++        }
++
++        function rgbKeHex(c) {
++            return '#' + c.map(function (v) {
++                var s = v.toString(16);
++                return s.length === 1 ? '0' + s : s;
++            }).join('');
++        }
++
++        function rgbTeks(c, alfa) {
++            return alfa === undefined ? 'rgb(' + c.join(' ') + ')' : 'rgba(' + c.join(',') + ',' + alfa + ')';
++        }
++
++        function campur(a, b, t) {
++            return [
++                Math.round(a[0] + (b[0] - a[0]) * t),
++                Math.round(a[1] + (b[1] - a[1]) * t),
++                Math.round(a[2] + (b[2] - a[2]) * t)
++            ];
++        }
++
++        var LANGIT_RGB = LANGIT.map(function (tiga) { return tiga.map(hexKeRgb); });
++        var GELAP_MANUAL_RGB = LANGIT_GELAP_MANUAL.map(hexKeRgb);
++        var TERANG_MANUAL_RGB = LANGIT_TERANG_MANUAL.map(hexKeRgb);
++
++        // Samakan kecerahan dengan mode yang sedang dipakai. Saat mendekati pergantian terang/gelap (04.00 atau 18.00)
++        // dua jam di sebelahnya bisa berbeda terang/gelap; tanpa ini, pukul 03.30 di mode gelap jadi terlalu pucat
++        // (teks putih tidak terbaca), dan pukul 17.30 di mode terang jadi terlalu gelap (teks gelap tidak terbaca).
++        function sesuaikanKecerahan(c, gelap) {
++            var hsl = rgbKeHsl(c);
++            var terang = gelap ? Math.min(hsl[2], .34) : Math.max(hsl[2], .60);
++            return hslKeRgb(hsl[0], gelap ? Math.min(hsl[1], .85) : hsl[1], terang);
++        }
++
++        function langitSekarang(tanggal, gelap) {
++            var menit = tanggal.getHours() * 60 + tanggal.getMinutes() + tanggal.getSeconds() / 60;
++            var jam = Math.floor(menit / 60) % 24;
++            var fraksi = (menit - jam * 60) / 60;
++            var dari = LANGIT_RGB[jam].map(function (warna) { return sesuaikanKecerahan(warna, gelap); });
++            var ke = LANGIT_RGB[(jam + 1) % 24].map(function (warna) { return sesuaikanKecerahan(warna, gelap); });
++            return dari.map(function (warna, i) { return campur(warna, ke[i], fraksi); });
++        }
++
++        // Cahaya aurora malam: warna langit dinaikkan kecerlangannya supaya berkilau di latar gelap
++        function rgbKeHsl(c) {
++            var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
++            var maks = Math.max(r, g, b), min = Math.min(r, g, b);
++            var h = 0, s = 0, l = (maks + min) / 2;
++            if (maks !== min) {
++                var d = maks - min;
++                s = l > .5 ? d / (2 - maks - min) : d / (maks + min);
++                if (maks === r) { h = (g - b) / d + (g < b ? 6 : 0); }
++                else if (maks === g) { h = (b - r) / d + 2; }
++                else { h = (r - g) / d + 4; }
++                h *= 60;
++            }
++            return [h, s, l];
++        }
++
++        function hslKeRgb(h, s, l) {
++            h = ((h % 360) + 360) % 360 / 360;
++            if (s === 0) { var v = Math.round(l * 255); return [v, v, v]; }
++            var q = l < .5 ? l * (1 + s) : l + s - l * s;
++            var p = 2 * l - q;
++            function kanal(t) {
++                if (t < 0) { t += 1; }
++                if (t > 1) { t -= 1; }
++                if (t < 1 / 6) { return p + (q - p) * 6 * t; }
++                if (t < 1 / 2) { return q; }
++                if (t < 2 / 3) { return p + (q - p) * (2 / 3 - t) * 6; }
++                return p;
++            }
++            return [Math.round(kanal(h + 1 / 3) * 255), Math.round(kanal(h) * 255), Math.round(kanal(h - 1 / 3) * 255)];
++        }
++
++        // Empat warna cahaya aurora: dari warna langit, hue-nya dilebarkan supaya latar punya kedalaman
++        // (biru + ungu + teal saat siang; indigo + ungu + magenta saat malam) tanpa terlihat kotor.
++        function auroraDari(langit, gelap) {
++            var atas = rgbKeHsl(langit[0]);
++            var tengah = rgbKeHsl(langit[1]);
++            var bawah = rgbKeHsl(langit[2]);
++            var l = gelap ? .58 : .76;
++            var s = gelap ? .72 : .82;
++            return [
++                hslKeRgb(tengah[0], s, l),
++                hslKeRgb(tengah[0] + 52, s, l + .03),
++                hslKeRgb(atas[0] - 34, s, l - .02),
++                hslKeRgb(bawah[0] + 20, s * .85, l + .05)
++            ];
++        }
++
++        function hapusLangit() {
++            ['--bg-base', '--a1', '--a2', '--a3', '--a4', '--hue-dari', '--hue-ke'].forEach(function (nama) {
++                root.style.removeProperty(nama);
++            });
++            root.removeAttribute('data-fase');
++        }
++
++        function terapkanLangit() {
++            // Palet pilihan user & wallpaper sendiri punya latar sendiri: jangan ditimpa
++            var palet = root.getAttribute('data-palet');
++            var adaWallpaper = root.classList.contains('has-wall') || root.classList.contains('has-wall-warna');
++            if ((palet && palet !== 'aurora') || adaWallpaper) { hapusLangit(); return; }
++
++            var sekarang = new Date();
++            var jam = sekarang.getHours();
++            var alamiGelap = waktuDariJam(jam) === 'malam';
++            var gelap = root.classList.contains('dark');
++            var langit = langitSekarang(sekarang, gelap);
++
++            if (gelap && !alamiGelap) { langit = GELAP_MANUAL_RGB; }
++            else if (!gelap && alamiGelap) { langit = TERANG_MANUAL_RGB; }
++
++            var aurora = auroraDari(langit, gelap);
++            var kuat = gelap ? .58 : .46;
++            var gaya = root.style;
++            gaya.setProperty('--bg-base', 'linear-gradient(160deg, ' + rgbTeks(langit[0]) + ' 0%, ' + rgbTeks(langit[1]) + ' 52%, ' + rgbTeks(langit[2]) + ' 100%)');
++            gaya.setProperty('--a1', rgbTeks(aurora[0], kuat));
++            gaya.setProperty('--a2', rgbTeks(aurora[1], kuat - .05));
++            gaya.setProperty('--a3', rgbTeks(aurora[2], kuat + .04));
++            gaya.setProperty('--a4', rgbTeks(aurora[3], kuat - .02));
++            gaya.setProperty('--hue-dari', gelap ? '-16deg' : '-6deg');
++            gaya.setProperty('--hue-ke', gelap ? '20deg' : '8deg');
++
++            var fase = faseDariJam(jam);
++            root.setAttribute('data-fase', fase.kode);
++
++            // Bilah alamat browser HP ikut warna langit paling atas
++            var meta = document.getElementById('meta-tema');
++            if (meta) { meta.setAttribute('content', rgbKeHex(langit[0])); }
++        }
++
+         // Cadangan di memori halaman bila localStorage diblokir (saklar tetap berfungsi, hanya tidak bertahan setelah muat ulang)
+         var memori = null;
+ 
+@@ -75,7 +267,9 @@ function terapkan() {
+             setAttr('data-waktu', tampil);
+             setAttr('data-waktu-asli', asli);
+             setAttr('data-tema-manual', pilihan ? 'ya' : 'tidak');
++            terapkanLangit();
+             window.syncThemeSwitch();
++            window.syncJam();
+         }
+ 
+         // Status saklar untuk pembaca layar (aria-checked = mode gelap aktif) + tooltip yang menjelaskan keadaannya
+@@ -90,6 +284,18 @@ function terapkan() {
+             });
+         };
+ 
++        // Jam & suasana langit untuk elemen bertanda data-jam-live / data-fase-live
++        window.syncJam = function () {
++            var sekarang = new Date();
++            var jam = ('0' + sekarang.getHours()).slice(-2) + '.' + ('0' + sekarang.getMinutes()).slice(-2);
++            var fase = faseDariJam(sekarang.getHours());
++            document.querySelectorAll('[data-jam-live]').forEach(function (el) { el.textContent = jam; });
++            document.querySelectorAll('[data-fase-live]').forEach(function (el) {
++                el.textContent = fase.nama;
++                el.setAttribute('data-fase', fase.kode);
++            });
++        };
++
+         window.toggleTheme = function () {
+             var inginGelap = !root.classList.contains('dark');
+             var alamiGelap = waktuDariJam(new Date().getHours()) === 'malam';
+@@ -98,19 +304,22 @@ function terapkan() {
+             terapkan();
+         };
+ 
+-        // Dipakai halaman lain bila butuh tahu waktu lokal (mis. sapaan): TemaWaktu.sekarang() -> 'pagi' | 'siang' | 'sore' | 'malam'
++        // Dipakai halaman lain bila butuh tahu waktu lokal (mis. sapaan)
+         window.TemaWaktu = {
+             sekarang: function () { return waktuDariJam(new Date().getHours()); },
++            fase: function () { return faseDariJam(new Date().getHours()).kode; },
++            faseNama: function () { return faseDariJam(new Date().getHours()).nama; },
++            langit: function () { return langitSekarang(new Date(), root.classList.contains('dark')); },
+             terapkan: terapkan
+         };
+ 
+         try { localStorage.removeItem('theme'); } catch (e) { /* kunci lama (gelap/terang permanen) sudah tidak dipakai */ }
+         terapkan();
+ 
+-        // Tetap segar tanpa muat ulang: tiap menit, saat tab dibuka lagi, dan saat kembali lewat tombol "back"
+-        setInterval(terapkan, 60000);
++        // Tetap segar tanpa muat ulang: tiap 20 detik (geseran langit + jam), saat tab dibuka lagi, dan saat kembali lewat tombol "back"
++        setInterval(terapkan, 20000);
+         document.addEventListener('visibilitychange', function () { if (!document.hidden) { terapkan(); } });
+         window.addEventListener('pageshow', function (e) { if (e.persisted) { terapkan(); } });
+-        document.addEventListener('DOMContentLoaded', window.syncThemeSwitch);
++        document.addEventListener('DOMContentLoaded', function () { window.syncThemeSwitch(); window.syncJam(); });
+     })();
+ </script>

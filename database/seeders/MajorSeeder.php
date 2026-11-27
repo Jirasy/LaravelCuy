@@ -2,9 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Major;
+use Illuminate\Database\Seeder;
 
 class MajorSeeder extends Seeder
 {
@@ -13,19 +12,19 @@ class MajorSeeder extends Seeder
      */
     public function run(): void
     {
-        $major1 = Major::create([
-            'mjr_name' => 'Pemograman Perangkat Lunak dan Game',
-            'mjr_abreviation' => 'PPLG',
-        ]);
+        Major::updateOrCreate(
+            ['mjr_abreviation' => 'PPLG'],
+            ['mjr_name' => 'Pemograman Perangkat Lunak dan Game'],
+        );
 
-        $major2 = Major::create([
-            'mjr_name' => 'Rekayasa Perangkat Lunak',
-            'mjr_abreviation' => 'RPL',
-        ]);
+        Major::updateOrCreate(
+            ['mjr_abreviation' => 'RPL'],
+            ['mjr_name' => 'Rekayasa Perangkat Lunak'],
+        );
 
-        $major3 = Major::create([
-            'mjr_name' => 'Teknik Komputer dan Jaringan',
-            'mjr_abreviation' => 'TKJ',
-        ]);
+        Major::updateOrCreate(
+            ['mjr_abreviation' => 'TKJ'],
+            ['mjr_name' => 'Teknik Komputer dan Jaringan'],
+        );
     }
 }
